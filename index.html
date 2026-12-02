@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/pruebas-e2e-alonso-basualdo-pfy2202/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="AirFly, agencia de viajes: explora destinos y compara vuelos y hoteles para planificar tu próximo viaje."
+    />
+    <title>AirFly · Vuelos y hoteles para tu próximo viaje</title>
+    <!-- vite.config.js inserta aquí el script que aplica el tema (src/utils/tema.js) -->
+    <script type="module" crossorigin src="/pruebas-e2e-alonso-basualdo-pfy2202/assets/index-10tV0NOz.js"></script>
+    <link rel="modulepreload" crossorigin href="/pruebas-e2e-alonso-basualdo-pfy2202/assets/rolldown-runtime-XKyaHtl9.js">
+    <link rel="stylesheet" crossorigin href="/pruebas-e2e-alonso-basualdo-pfy2202/assets/index-VkXnhdxo.css">
+    <script>(function () {
+  var clave = "airfly-tema"
+  var claro = "claro"
+  var oscuro = "oscuro"
+  var tema = null
+  try {
+    tema = localStorage.getItem(clave)
+  } catch (e) {}
+  if (tema !== oscuro && tema !== claro) {
+    tema = window.matchMedia('(prefers-color-scheme: dark)').matches ? oscuro : claro
+  }
+  document.documentElement.setAttribute('data-tema', tema)
+})()</script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
