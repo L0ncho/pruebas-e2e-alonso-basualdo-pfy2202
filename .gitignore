@@ -15,6 +15,11 @@ dist-ssr
 # Reporte de cobertura de las pruebas (npm run test:coverage)
 coverage
 
+# Capturas, videos y descargas que genera Cypress al ejecutar las pruebas E2E
+cypress/screenshots
+cypress/videos
+cypress/downloads
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
