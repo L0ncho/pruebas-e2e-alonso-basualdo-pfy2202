@@ -36,10 +36,10 @@ export default defineConfig([
     files: ['cypress/**/*.js'],
     extends: [pluginCypress.configs.recommended],
   },
-  // Archivos de configuración de las herramientas (Vite, ESLint, Jest, Babel, Cypress): corren en
-  // Node, no en el navegador
+  // Archivos de configuración de las herramientas (Vite, ESLint, Jest, Babel, Cypress) y scripts
+  // del proyecto (scripts/e2e.js): corren en Node, no en el navegador
   {
-    files: ['*.config.{js,cjs,mjs}'],
+    files: ['*.config.{js,cjs,mjs}', 'scripts/**/*.js'],
     languageOptions: {
       globals: globals.node,
     },

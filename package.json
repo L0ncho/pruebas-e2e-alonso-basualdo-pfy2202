@@ -13,9 +13,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "preview:e2e": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    "test:e2e": "npm run build && start-server-and-test preview:e2e http://127.0.0.1:4173/pruebas-e2e-alonso-basualdo-pfy2202/ \"cypress run\"",
-    "cypress:open": "npm run build && start-server-and-test preview:e2e http://127.0.0.1:4173/pruebas-e2e-alonso-basualdo-pfy2202/ \"cypress open\""
+    "test:e2e": "npm run build && node scripts/e2e.js run",
+    "cypress:open": "npm run build && node scripts/e2e.js open"
   },
   "dependencies": {
     "@apollo/client": "^4.3.8",
@@ -51,7 +50,6 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jest-fixed-jsdom": "^0.0.11",
-    "start-server-and-test": "^3.0.13",
     "tailwindcss": "^4.3.5",
     "vite": "^8.3.6"
   },
