@@ -2,12 +2,18 @@
 
 ## Resumen
 
-**470 pruebas en 36 archivos, todas aprobadas.** Cobertura total: Stmts 98,59 %, Branch 95,71 %, Funcs 98,51 % y Lines 99,41 % (umbral: 80 % en Stmts, Funcs y Lines, y 70 % en Branch).
+**Unitarias e integradas (Jest): 470 pruebas en 36 archivos, todas aprobadas.** Cobertura total: Stmts 98,59 %, Branch 95,71 %, Funcs 98,51 % y Lines 99,41 % (umbral: 80 % en Stmts, Funcs y Lines, y 70 % en Branch).
+
+**End-to-end (Cypress): 12 pruebas en 6 archivos, todas aprobadas** en Electron y en Chrome, contra el build servido con `vite preview` ([detalle](#pruebas-end-to-end-cypress)).
+
+Las tres revisiones (ESLint, Jest con cobertura y Cypress) corren en cada push y pull request en GitHub Actions ([integración continua](#integración-continua)).
 
 ```bash
-npm test                # todas las pruebas
+npm test                # todas las pruebas de Jest
 npm run test:watch      # modo observación: repite las pruebas afectadas al guardar
 npm run test:coverage   # pruebas con reporte de cobertura y umbral mínimo
+npm run test:e2e        # compila y ejecuta las pruebas E2E sin interfaz (el mismo comando que usa CI)
+npm run cypress:open    # compila y abre el panel interactivo de Cypress
 ```
 
 `npm run test:coverage` muestra la tabla en la terminal y genera el reporte HTML en `coverage/` (ignorado por git). Para verlo, abre `coverage/index.html` en el navegador: permite recorrer cada archivo con las líneas y ramas sin cubrir marcadas.
@@ -21,6 +27,8 @@ npm run test:coverage   # pruebas con reporte de cobertura y umbral mínimo
 - [Infraestructura de pruebas](#infraestructura-de-pruebas)
 - [Archivos de prueba](#archivos-de-prueba)
 - [Cobertura](#cobertura)
+- [Pruebas end-to-end (Cypress)](#pruebas-end-to-end-cypress)
+- [Integración continua](#integración-continua)
 - [Matriz de pruebas en navegadores](#matriz-de-pruebas-en-navegadores)
 - [Errores encontrados y corregidos](#errores-encontrados-y-corregidos)
 
@@ -33,6 +41,8 @@ npm run test:coverage   # pruebas con reporte de cobertura y umbral mínimo
 | user-event | 14.6 | Interacciones realistas (clic, teclado, selección en un `select`), con la secuencia completa de eventos que produce un navegador |
 | jest-dom | 8.0 | Aserciones sobre el DOM: `toBeInTheDocument`, `toBeChecked`, `toBeDisabled`, `toHaveAttribute`, `toHaveTextContent`… |
 | MSW | 2.15 | Responde las peticiones REST y GraphQL en Node con los mismos manejadores que usa el navegador |
+| Cypress | 15.21 | Pruebas end-to-end en un navegador real (Electron o Chrome) contra el build, con el Service Worker de MSW |
+| `@testing-library/cypress` | 10.1 | Las mismas consultas de Testing Library en Cypress: `findByRole`, `findByLabelText`, `findByText` |
 
 Cómo se complementan: Jest ejecuta y mide; React Testing Library y user-event montan la interfaz y actúan como un usuario; jest-dom expresa lo que el usuario debería ver; MSW pone detrás una API con el mismo comportamiento que la del sitio publicado (demoras, modos de falla, 404, validación del esquema GraphQL). Así una prueba de página recorre el código real de punta a punta: componente → hook → servicio → `fetch` → manejador → datos, sin simular `fetch` ni Apollo.
 
@@ -45,6 +55,9 @@ Cómo se complementan: Jest ejecuta y mide; React Testing Library y user-event m
 | Hooks | `useConsulta` (carga, éxito, error, reintento, caché vigente, cancelación al desmontar y al cambiar de recurso), `useDestinos` y `useVolver` | Su contrato (`datos`, `cargando`, `error`, `reintentar`) lo usan varias páginas; `renderHook` permite revisar cada estado intermedio |
 | Páginas | Flujos completos: REST en Destinos, GraphQL en Destino y la página no encontrada | Es lo que hace el usuario: confirma que las capas encajan, con datos reales del mock y los modos de simulación de la interfaz |
 | Navegación | Cada ruta dentro del `Layout` con carga diferida, enlace activo, título de la pestaña, Volver y subir al inicio al navegar | Las rutas y el historial unen las páginas; un error aquí rompe todo el recorrido |
+| End-to-end (Cypress) | Flujos completos en un navegador real sobre el build: barra de direcciones, recarga, historial Atrás y Adelante, Service Worker de MSW, script del tema en el `<head>` | Es lo único que jsdom no reproduce: la aplicación compilada y servida con la base de GitHub Pages, tal como la recibe el usuario ([detalle](#pruebas-end-to-end-cypress)) |
+
+**Por qué la mayoría de las pruebas son unitarias e integradas:** Jest recorre las 470 pruebas en segundos, controla el tiempo con temporizadores falsos (los 15 s del tiempo límite y los 5 minutos de la caché se prueban sin esperarlos), permite casos que el mock no produce (`server.use`) y mide la cobertura. Una prueba E2E necesita compilar, servir el build y abrir un navegador, y cada caso tarda segundos; por eso la capa E2E se limita a lo que solo un navegador real puede comprobar y no repite los casos que Jest ya cubre en detalle.
 
 **Criterio para los componentes:** un componente tiene su propio archivo de pruebas cuando tiene lógica que no se alcanza desde las páginas (variantes, valores por defecto, casos que la API simulada no produce). Los demás (`Layout`, `ProveedorApollo`, `EncabezadoDestino`, `GrupoOpciones`, `OpcionVuelo`, `OpcionHotel`, `HorarioTramo`, `ResumenViaje` e `Inicio`) se prueban a través de las páginas, donde se usan con datos reales.
 
@@ -189,9 +202,69 @@ Las pruebas de carga diferida de `App.test.jsx` corren cada una dentro de `jest.
 - [`MockNoDisponible.jsx`](../src/components/MockNoDisponible.jsx) (90 % de statements): la función por defecto de `alRecargar`, que llama a `window.location.reload()`. jsdom no permite reemplazar ni espiar `location.reload` y no implementa la navegación, así que la prueba pasa una función espía por la prop.
 - Las demás ramas parciales (por ejemplo, en [`GrupoOpciones.jsx`](../src/components/destino/GrupoOpciones.jsx) sin descripción o en [`Destino.jsx`](../src/pages/Destino.jsx) con un solo tipo de opción vacío) son variantes que los datos del mock no producen.
 
+## Pruebas end-to-end (Cypress)
+
+**Contra qué se ejecutan:** el build de producción (`npm run build`) servido con `vite preview` en `http://127.0.0.1:4173/pruebas-e2e-alonso-basualdo-pfy2202/`, con la misma base que GitHub Pages. La API la responde el Service Worker de MSW en el navegador, con los mismos manejadores y datos que el sitio publicado ([MSW en las pruebas E2E](api-simulada.md#msw-en-las-pruebas-e2e)). La dirección está una sola vez, en `baseUrl` de [`cypress.config.js`](../cypress.config.js); las pruebas usan rutas relativas. [`scripts/e2e.js`](../scripts/e2e.js) levanta el servidor en esa dirección, ejecuta Cypress y cierra el servidor al terminar.
+
+**Cómo están escritas:**
+- Consultas con [`@testing-library/cypress`](../cypress/support/commands.js) por rol, etiqueta o texto, como en Jest: sin `data-testid` ni selectores CSS.
+- Sin `cy.intercept` ni fixtures: los datos y las fallas son los del mock de la aplicación.
+- Sin esperas fijas (`cy.wait(ms)`): cada paso espera el resultado visible con los reintentos de Cypress.
+- Cada prueba es independiente (aislamiento de pruebas activo): parte de su propia visita y no depende del orden ni del estado de otra.
+- Las fallas de la API se activan desde el selector **"Simulación de la API"** del pie, como lo haría el usuario; el modo queda en `sessionStorage` y aplica desde la siguiente petición.
+- Sin manejador de `uncaught:exception`: una excepción o promesa rechazada sin manejar en la aplicación hace fallar la prueba.
+
+**Casos**
+
+| Archivo | Caso | Qué comprueba que Jest no puede comprobar |
+| --- | --- | --- |
+| [`humo.cy.js`](../cypress/e2e/humo.cy.js) | Muestra la página de inicio al visitar la raíz del sitio | El build carga en un navegador real con la base de la subcarpeta |
+| | Abre una ruta interna dentro de la base del sitio | `BrowserRouter` resuelve una ruta escrita en la barra de direcciones, con la base en la URL real |
+| | Muestra los destinos que entrega la API simulada en el navegador | El Service Worker de MSW se registra con la base del sitio y responde la petición REST |
+| [`cotizacion.cy.js`](../cypress/e2e/cotizacion.cy.js) | Cotiza un viaje desde el inicio hasta el total estimado | Recorrido completo Inicio → Destinos → Destino con REST y GraphQL por el Service Worker, título de la pestaña, URL del destino, total $679.990, Limpiar selección y Volver con el historial del navegador |
+| [`filtro.cy.js`](../cypress/e2e/filtro.cy.js) | Filtra por región y conserva el filtro en la URL al recargar | `?region=` en la URL real y el filtro que sobrevive a una recarga completa de la página |
+| | Cambiar el filtro no agrega entradas al historial del navegador | Atrás y Adelante del navegador: el filtro reemplaza la entrada y Adelante vuelve con el último filtro |
+| [`errores.cy.js`](../cypress/e2e/errores.cy.js) | Muestra el error del servidor y se recupera con Reintentar sin salir de la página | El 500 lo responde el Service Worker; Reintentar recupera el listado en la misma URL, sin errores sin capturar |
+| | Informa la falta de conexión en un destino y permite volver al listado | La falla de red simulada en el navegador y el modo guardado en `sessionStorage` que sobrevive a una carga completa de la página |
+| [`navegacion.cy.js`](../cypress/e2e/navegacion.cy.js) | Muestra destino no encontrado para un id inexistente o inválido, sin Reintentar | El `NOT_FOUND` de GraphQL y el id inválido al abrir la dirección directamente |
+| | Muestra la página no encontrada y vuelve al inicio | Una ruta inexistente escrita en la barra de direcciones e "Ir al inicio" con la base del sitio |
+| | Carga un destino al entrar directo y al recargar, y Volver lleva al listado | Entrada directa y recarga en una ruta interna servida por `vite preview`; Volver sin historial del sitio usa la ruta de respaldo |
+| [`tema.cy.js`](../cypress/e2e/tema.cy.js) | Activa el modo oscuro y lo mantiene al recargar y al navegar | El script que el build inserta en el `<head>` aplica el tema guardado en `localStorage` al recargar, antes de que cargue React |
+
+Resultado: **12 pruebas en 6 archivos, todas aprobadas** (cotización 1, errores 2, filtro 2, humo 3, navegación 3 y tema 1), en Electron y en Chrome.
+
+### Límites de la capa E2E
+
+- **Recarga en una ruta interna con `404.html`:** `vite preview` responde 200 con `index.html` en cualquier ruta interna, mientras que GitHub Pages responde 404 con `404.html` (la copia de `index.html` que genera el build). Las pruebas E2E comprueban que la aplicación resuelve la ruta al recargar, pero el 404 con `404.html` solo existe en GitHub Pages: lo cubre el caso 6 de la [matriz de pruebas](#matriz-de-pruebas-en-navegadores).
+- **Tiempo límite y vencimiento de la caché:** los 15 s del tiempo límite y los 5 minutos de la caché quedan en Jest, con temporizadores falsos. En E2E habría que esperarlos en tiempo real.
+- **Datos incompletos y casos que el mock no produce:** necesitan reemplazar un manejador (`server.use`), y la capa E2E usa solo los manejadores del sitio; se prueban en Jest.
+
+### Cómo ejecutarlas
+
+```bash
+npm run test:e2e       # compila, sirve el build y ejecuta las pruebas sin interfaz (Electron)
+npm run cypress:open   # compila, sirve el build y abre el panel de Cypress para elegir navegador y archivo
+```
+
+Ambos comandos compilan antes, para probar siempre el código actual, y cierran el servidor cuando Cypress termina (en `cypress:open`, al cerrar su ventana). Requieren el puerto 4173 libre: si está ocupado, el servidor no arranca y el comando falla en lugar de usar otro puerto. Las capturas de las pruebas fallidas quedan en `cypress/screenshots` (ignorada por git).
+
+## Integración continua
+
+El flujo [`ci.yml`](../.github/workflows/ci.yml) de GitHub Actions corre en cada push (en cualquier rama salvo `gh-pages`, que solo tiene el sitio compilado) y en cada pull request hacia `main`. Un push nuevo cancela la ejecución anterior de la misma rama. Los tres trabajos corren en paralelo, cada uno con `npm ci` y el Node de [`.nvmrc`](../.nvmrc), y usan los mismos comandos que el equipo local:
+
+| Trabajo | Qué hace | Artefactos |
+| --- | --- | --- |
+| Lint (ESLint) | `npm run lint` | — |
+| Pruebas unitarias (Jest) | `npm run test:coverage`: las 470 pruebas y el umbral de cobertura | Reporte de cobertura (`cobertura`), también si las pruebas fallan |
+| Pruebas E2E (Cypress) | `npm run test:e2e` con `cypress-io/github-action`, que además guarda en caché el binario de Cypress | Capturas de Cypress (`capturas-cypress`), solo si el trabajo falla |
+
+El flujo no usa secretos ni publica en GitHub Pages: la publicación sigue siendo `npm run deploy` desde el equipo local. El estado de la última ejecución se ve en la insignia del [README](../README.md) y en la pestaña Actions del repositorio. Las razones de esta estructura están en [decisiones técnicas](decisiones-tecnicas.md#pruebas-end-to-end-y-calidad).
+
 ## Matriz de pruebas en navegadores
 
 Pruebas manuales en el [sitio publicado](https://l0ncho.github.io/pruebas-unitarias-alonso-basualdo-pfy2202/), realizadas el 27-11-2026. Complementan a las automatizadas en lo que jsdom no reproduce: motores de navegador reales, el Service Worker de MSW, el diseño a 360 px, el tema sin destello al recargar y la consola del navegador. Incluyen el tiempo límite (casos 9 y 10), el 404 con "Error del servidor" activo (caso 12) y la advertencia de rutas de la API sin manejador (caso 17).
+
+**Sitio en que se ejecutó:** la matriz se ejecutó el 27-11-2026 sobre la publicación anterior del mismo código (https://l0ncho.github.io/pruebas-unitarias-alonso-basualdo-pfy2202/). Desde entonces solo cambió la base del sitio (la subcarpeta de este repositorio). La publicación actual (https://l0ncho.github.io/pruebas-e2e-alonso-basualdo-pfy2202/) se comprobó el 03-12-2026 con las [pruebas E2E](#pruebas-end-to-end-cypress) y con capturas en Chrome 158 (Windows 11 25H2, escritorio y 360 px) y en Safari (iOS 27.2.1); la matriz no se repitió sobre ella. Por eso el caso 17 usa la ruta de la publicación anterior.
 
 **Navegadores elegidos:** dos navegadores con motores distintos. Chrome en Windows usa Chromium; Safari en iPhone usa WebKit, que es además el motor de todos los navegadores en iOS, así que también cubre el uso en celular.
 
@@ -243,10 +316,12 @@ Pruebas manuales en el [sitio publicado](https://l0ncho.github.io/pruebas-unitar
 
 ### Errores encontrados durante el desarrollo
 
-Detectados por las pruebas automatizadas o al revisar el build, y corregidos antes de publicar:
+Detectados por las pruebas automatizadas, al revisar el build o al publicar, y corregidos:
 
 | Error | Cómo se detectó | Corrección |
 | --- | --- | --- |
 | Una consulta GraphQL anónima respondía "Unknown operation named """ | Prueba "responde solo los campos que pide la consulta" | MSW entrega `operationName` vacío; el handler lo pasa como `undefined` |
 | El 500 de GraphQL no llegaba como `ServerError` | Prueba de integración del cliente Apollo | Apollo 4 lo entrega como `CombinedGraphQLErrors`; `normalizarError` lo traduce por `extensions.code` |
 | `graphql` completo se descargaba antes del primer render en todas las páginas | Revisión de las importaciones entre archivos del build | División en `graphql-lenguaje` y `graphql` en `vite.config.js` |
+| En el primer deploy, la rama `gh-pages` se creó con los archivos que empiezan con punto, incluido el flujo de CI, que se ejecutó en esa rama y falló (no tiene `package.json`) | Ejecución fallida del flujo en la pestaña Actions, en la rama `gh-pages` | `branches-ignore: [gh-pages]` en [`ci.yml`](../.github/workflows/ci.yml) y se quitaron `.github`, `.gitignore` y `.nvmrc` de `gh-pages` |
+| En Windows en español, `npm run test:e2e` terminaba con `ERROR: no se encontró el proceso` de `taskkill` y código de salida 1 aunque todas las pruebas pasaran (también al cerrar `cypress:open`) | Al ejecutar las pruebas E2E en PowerShell; en CI (Linux) no ocurría | `start-server-and-test` cerraba el servidor con `taskkill` y solo reconoce el aviso de proceso ya terminado en inglés o alemán. Se reemplazó por [`scripts/e2e.js`](../scripts/e2e.js), que levanta `vite preview` en el mismo proceso y lo cierra cuando Cypress termina, sin matar procesos ([detalle](decisiones-tecnicas.md#pruebas-end-to-end-y-calidad)) |

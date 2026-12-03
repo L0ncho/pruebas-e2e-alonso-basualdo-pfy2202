@@ -257,7 +257,7 @@ Si el almacenamiento está bloqueado, el modo queda en "Normal" ([`almacenamient
 
 ## MSW en las pruebas
 
-Las pruebas automatizadas usan la misma API simulada que el navegador, sin Service Worker:
+Las pruebas de Jest usan la misma API simulada que el navegador, sin Service Worker (las pruebas E2E sí lo usan: [MSW en las pruebas E2E](#msw-en-las-pruebas-e2e)):
 
 - **Mismos manejadores en Node:** [`servidor.js`](../src/test/servidor.js) crea un servidor con `setupServer` de `msw/node` y los `handlers` de [`handlers.js`](../src/mocks/handlers.js). Intercepta el `fetch` de Node, así que los clientes REST y Apollo hacen peticiones reales, con las demoras, los modos de falla, los 404 y el esquema GraphQL del sitio. En las pruebas la base es `/` ([`test/entorno.js`](../src/test/entorno.js)).
 - **Un servidor para todas las pruebas:** lo inicia y lo cierra el setup ([`configuracion.js`](../src/test/configuracion.js)), que después de cada prueba restaura los manejadores (`server.resetHandlers()`), quita los listeners y vacía las cachés de ambos clientes.
@@ -267,3 +267,13 @@ Las pruebas automatizadas usan la misma API simulada que el navegador, sin Servi
 - **Conteo de peticiones:** [`peticiones.js`](../src/test/peticiones.js) escucha el evento `request:start` del servidor para verificar, por ejemplo, que un dato vigente no genera una petición nueva.
 
 Detalle en [pruebas](pruebas.md#infraestructura-de-pruebas).
+
+## MSW en las pruebas E2E
+
+Las pruebas de Cypress usan la API simulada tal como funciona en el sitio publicado:
+
+- **Service Worker real:** el build servido con `vite preview` registra `mockServiceWorker.js` con la base de la subcarpeta, igual que en GitHub Pages ([arranque del worker](#msw-en-producción-y-arranque-del-worker)). Las peticiones del navegador a `api/…` y `graphql` las responde el worker; no hay un servidor de Node de por medio.
+- **Mismos manejadores y datos:** los de [`handlers.js`](../src/mocks/handlers.js) y [`datos.js`](../src/mocks/datos.js), con sus demoras y su esquema GraphQL. Las pruebas no usan `cy.intercept` ni fixtures propios.
+- **Modos desde la interfaz:** las fallas se activan con el selector "Simulación de la API" del pie, como lo haría el usuario ([modos de simulación](#modos-de-simulación)). El modo queda en `sessionStorage`, así que sigue activo al recargar o al abrir otra dirección en la misma pestaña.
+
+Casos y límites en [pruebas](pruebas.md#pruebas-end-to-end-cypress).

@@ -124,10 +124,16 @@ sequenceDiagram
 
 ## Arquitectura de pruebas
 
-Jest carga el setup en cada archivo; el setup inicia un servidor MSW único con los mismos manejadores del navegador. Las pruebas renderizan la interfaz con React Testing Library dentro de un `MemoryRouter`, y las páginas usan los clientes reales, cuyas peticiones responde ese servidor.
+Dos capas comparten los mismos manejadores y datos del mock. En Jest, el setup de cada archivo inicia un servidor MSW único en Node; las pruebas renderizan la interfaz con React Testing Library dentro de un `MemoryRouter`, y las páginas usan los clientes reales, cuyas peticiones responde ese servidor. En E2E, `scripts/e2e.js` sirve el build con `vite preview` y ejecuta Cypress, que abre el sitio en un navegador real; ahí las peticiones las responde el Service Worker de MSW, como en GitHub Pages.
 
 ```mermaid
 flowchart TB
+  subgraph mock["Mock compartido (src/mocks)"]
+    handlers["handlers.js<br/>REST y GraphQL"]
+    datos["datos.js"]
+    handlers --> datos
+  end
+
   jest["Jest<br/>jest-fixed-jsdom + babel-jest"] --> setup["Setup<br/>src/test/configuracion.js"]
   jest --> pruebas["Archivos de prueba<br/>*.test.js · *.test.jsx"]
 
@@ -137,10 +143,8 @@ flowchart TB
   subgraph servidor["Servidor MSW compartido (msw/node)"]
     rest["GET /api/destinos"]
     gql["POST /graphql<br/>esquema real"]
-    datos["datos.js"]
-    rest --> datos
-    gql --> datos
   end
+  servidor -- "mismos manejadores" --> handlers
 
   subgraph rtl["React Testing Library + user-event"]
     renderizar["renderizar / renderizarRuta<br/>StrictMode + MemoryRouter"]
@@ -157,4 +161,51 @@ flowchart TB
   proveedor -- "clienteApollo: fetch" --> gql
   rest -- "respuesta" --> paginas
   gql -- "respuesta" --> proveedor
+
+  subgraph e2e["Pruebas E2E (npm run test:e2e)"]
+    build["npm run build<br/>dist/ con la base de GitHub Pages"]
+    script["scripts/e2e.js"]
+    preview["vite preview<br/>127.0.0.1:4173 (strictPort)"]
+    cypress["Cypress<br/>cypress/e2e/*.cy.js<br/>+ @testing-library/cypress"]
+    build --> script
+    script -- "preview() en el mismo proceso" --> preview
+    script -- "cypress run / open (proceso hijo)" --> cypress
+  end
+
+  subgraph navegador["Navegador real (Electron o Chrome)"]
+    app["Aplicación compilada"]
+    sw["Service Worker de MSW<br/>mockServiceWorker.js"]
+    app -- "fetch /api y /graphql" --> sw
+  end
+
+  cypress -- "visita baseUrl, clic, recarga, Atrás" --> app
+  preview -- "sirve dist/" --> app
+  cypress -. "selector Simulación de la API" .-> app
+  sw -- "mismos manejadores" --> handlers
+```
+
+## Integración continua
+
+Cada push (salvo en `gh-pages`) y cada pull request hacia `main` ejecutan tres trabajos en paralelo con los mismos comandos del equipo local. Detalle en [pruebas](pruebas.md#integración-continua).
+
+```mermaid
+flowchart LR
+  evento["push (salvo gh-pages)<br/>o pull request hacia main"] --> lint
+  evento --> unitarias
+  evento --> e2e
+
+  subgraph lint["Lint (ESLint) · 10 min"]
+    l1["checkout + Node de .nvmrc"] --> l2["npm ci<br/>sin binario de Cypress"] --> l3["npm run lint"]
+  end
+
+  subgraph unitarias["Pruebas unitarias (Jest) · 10 min"]
+    u1["checkout + Node de .nvmrc"] --> u2["npm ci<br/>sin binario de Cypress"] --> u3["npm run test:coverage"]
+  end
+
+  subgraph e2e["Pruebas E2E (Cypress) · 15 min"]
+    e1["checkout + Node de .nvmrc"] --> e2["cypress-io/github-action<br/>npm ci + caché del binario"] --> e3["npm run test:e2e"]
+  end
+
+  u3 -- "siempre" --> cobertura[("Artefacto: cobertura")]
+  e3 -- "solo si falla" --> capturas[("Artefacto: capturas-cypress")]
 ```

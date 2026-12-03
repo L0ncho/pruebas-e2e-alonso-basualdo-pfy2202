@@ -1,5 +1,7 @@
 # AirFly · Vuelos y hoteles para tu próximo viaje
 
+[![Integración continua](https://github.com/L0ncho/pruebas-e2e-alonso-basualdo-pfy2202/actions/workflows/ci.yml/badge.svg)](https://github.com/L0ncho/pruebas-e2e-alonso-basualdo-pfy2202/actions)
+
 Aplicación de una sola página (SPA) en React para una agencia de viajes. El usuario explora los destinos disponibles (API REST simulada), elige uno y compara sus vuelos y hoteles (API GraphQL simulada) para armar una cotización de su viaje. Ambas APIs se simulan con MSW (Mock Service Worker) en el navegador, con demoras realistas y errores que se pueden provocar desde la interfaz.
 
 - **Sitio publicado:** https://l0ncho.github.io/pruebas-e2e-alonso-basualdo-pfy2202/
@@ -29,7 +31,7 @@ Un recorrido por el sitio publicado para ver sus funciones en unos minutos. Conv
 | Organización y reutilización del código | Capas separadas, componentes y funciones compartidos entre páginas y entre las dos APIs | [Detalle](docs/funcionalidades.md#organización-y-reutilización-del-código) · [estructura](#estructura) |
 | Manejo de estado | `useState` y `useEffect`, estado derivado y estado en la URL | [Detalle](docs/funcionalidades.md#manejo-de-estado) · [`useConsulta.js`](src/hooks/useConsulta.js), [`Destino.jsx`](src/pages/Destino.jsx) |
 | Publicación en GitHub Pages | Base de la subcarpeta, `404.html` y worker de MSW registrado con la base | [Detalle](docs/funcionalidades.md#publicación-en-github-pages) · [`vite.config.js`](vite.config.js), [`package.json`](package.json) |
-| Pruebas | 470 pruebas automatizadas (lógica, componentes, hooks, páginas y navegación) con Jest, React Testing Library y MSW, cobertura del 98,59 % de statements, y pruebas manuales en Chrome y Safari | [Detalle](docs/funcionalidades.md#pruebas) · [pruebas](docs/pruebas.md) |
+| Pruebas | 470 pruebas automatizadas (lógica, componentes, hooks, páginas y navegación) con Jest, React Testing Library y MSW, cobertura del 98,59 % de statements; 12 pruebas end-to-end con Cypress sobre el build; integración continua con lint, Jest y Cypress; y pruebas manuales en Chrome y Safari | [Detalle](docs/funcionalidades.md#pruebas) · [pruebas](docs/pruebas.md), [`cypress/e2e`](cypress/e2e), [`ci.yml`](.github/workflows/ci.yml) |
 
 ## Alcance
 
@@ -51,12 +53,14 @@ Un recorrido por el sitio publicado para ver sus funciones en unos minutos. Conv
 | Jest | 30.5 (con `babel-jest` y `jest-fixed-jsdom`) | Ejecutor de pruebas, temporizadores falsos y cobertura |
 | React Testing Library | 16.3 (con `user-event` 14.6 y `jest-dom` 8.0) | Pruebas de la interfaz desde la perspectiva del usuario |
 | MSW (en pruebas) | 2.15 (`msw/node`) | Los mismos manejadores REST y GraphQL responden en las pruebas |
-| ESLint | 10.14 | Revisión del código |
+| Cypress | 15.21 (con `@testing-library/cypress` 10.1) | Pruebas end-to-end en un navegador real contra el build servido con `vite preview` |
+| ESLint | 10.14 (con `eslint-plugin-cypress` 7.2) | Revisión del código, con reglas por entorno |
+| GitHub Actions | — | Integración continua: lint, Jest con cobertura y Cypress en cada push y pull request |
 | gh-pages | 6.3 | Publicación de `dist` en la rama `gh-pages` |
 
 ## Requisitos y comandos
 
-Requiere **Node 22.22 o superior**.
+El proyecto usa **Node 24**, fijado en [`.nvmrc`](.nvmrc) (`nvm use`), la misma versión que usa la integración continua. La versión mínima sale de los `engines` de las dependencias: Vite 8.3 pide `^20.19.0 || >=22.12.0`, ESLint 10.14 `^20.19.0 || ^22.13.0 || >=24` y Cypress 15.21 `^20.1.0 || ^22.0.0 || >=24.0.0`, y React Router 8.5 pide `>=22.22.0`, lo que deja fuera Node 20. En resumen: **Node 22.22 o superior dentro de la serie 22, o Node 24 en adelante** (Node 23 no lo admiten ESLint ni Cypress).
 
 ```bash
 npm install           # instala las dependencias
@@ -64,12 +68,16 @@ npm run dev           # servidor de desarrollo (base "/")
 npm run lint          # revisión del código con ESLint
 npm test              # ejecuta las 470 pruebas automatizadas con Jest
 npm run test:coverage # ejecuta las pruebas con reporte de cobertura (coverage/) y falla si baja del umbral
+npm run test:e2e      # compila, sirve el build y ejecuta las 12 pruebas E2E de Cypress sin interfaz (igual que en CI)
+npm run cypress:open  # compila, sirve el build y abre el panel interactivo de Cypress
 npm run build         # compilación en dist/ (base "/pruebas-e2e-alonso-basualdo-pfy2202/")
 npm run preview       # sirve dist/ con la misma base que GitHub Pages
 npm run deploy        # compila y publica dist/ en la rama gh-pages
 ```
 
 Cobertura actual: **98,59 %** de statements, **95,71 %** de branches, **98,51 %** de functions y **99,41 %** de lines (umbral: 80 % y 70 % en branches). Detalle en [pruebas](docs/pruebas.md#cobertura).
+
+Las pruebas E2E recorren el sitio compilado en un navegador real, con el Service Worker de MSW, y GitHub Actions ejecuta lint, Jest con cobertura y Cypress en cada push y pull request ([pruebas E2E](docs/pruebas.md#pruebas-end-to-end-cypress) e [integración continua](docs/pruebas.md#integración-continua)).
 
 ## Estructura
 
@@ -85,7 +93,14 @@ src/
   utils/        funciones puras: errores, ids, formato, viaje, destinos, mock, almacenamiento, tema, validacion, vigencia, consulta
   styles/       clases de Tailwind compartidas
   test/         setup de Jest, servidor MSW compartido y utilidades de las pruebas
+cypress/
+  e2e/          pruebas end-to-end (*.cy.js), una por flujo o grupo de flujos
+  support/      carga de las consultas de @testing-library/cypress
+scripts/        e2e.js: sirve el build con vite preview y ejecuta Cypress (test:e2e y cypress:open)
 docs/           documentación técnica
+.github/
+  workflows/    ci.yml: integración continua (lint, Jest y Cypress)
+.nvmrc          versión de Node del proyecto y de CI
 ```
 
 ## Documentación
@@ -93,6 +108,6 @@ docs/           documentación técnica
 - [Funcionalidades](docs/funcionalidades.md): qué incluye el sitio, dónde está en el código y cómo comprobarlo.
 - [API simulada](docs/api-simulada.md): endpoints REST y GraphQL, modos de simulación y escenarios de los datos.
 - [REST frente a GraphQL](docs/rest-vs-graphql.md): comparación aplicada a AirFly.
-- [Decisiones técnicas](docs/decisiones-tecnicas.md): reutilización, herramientas elegidas, capa de datos, carga, estado, accesibilidad y pruebas.
-- [Pruebas](docs/pruebas.md): herramientas, estrategia por capas, infraestructura, cobertura, matriz de navegadores y errores corregidos.
-- [Diagramas](docs/diagramas.md): arquitectura, flujos y arquitectura de pruebas en Mermaid.
+- [Decisiones técnicas](docs/decisiones-tecnicas.md): reutilización, herramientas elegidas, capa de datos, carga, estado, accesibilidad, pruebas, pruebas E2E, linting e integración continua.
+- [Pruebas](docs/pruebas.md): herramientas, estrategia por capas, infraestructura, cobertura, pruebas E2E, integración continua, matriz de navegadores y errores corregidos.
+- [Diagramas](docs/diagramas.md): arquitectura, flujos, arquitectura de pruebas (Jest y E2E) e integración continua en Mermaid.
